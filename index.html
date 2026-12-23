@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scheme electrice VAG (neoficial)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;height:100vh;display:flex;flex-direction:column;font:14px/1.45 "Segoe UI",system-ui,sans-serif;color:#1c2733;background:#e7ebef}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;background:#17324d;color:#fff}
+header b{font-size:16px;margin-right:8px}
+button,select,input{font:inherit;padding:6px 10px;border:1px solid #b4bfca;border-radius:4px;background:#fff;color:#1c2733}
+button{cursor:pointer}button:hover{background:#edf3f8}
+button.on{background:#ffd24a;border-color:#ffd24a;font-weight:600}
+:focus-visible{outline:2px solid #2a8be0;outline-offset:1px}
+.note{background:#fff3c9;padding:6px 14px;font-size:13px}
+main{flex:1;display:flex;min-height:0}
+#paper{flex:1;overflow:auto;padding:12px;min-width:0}
+svg{background:#fff;display:block;width:100%;min-width:640px;user-select:none}
+aside{width:270px;overflow:auto;padding:14px;background:#fff;border-left:1px solid #ccd4dc}
+aside h2{font-size:14px;margin:0 0 8px}aside section{margin-bottom:20px}
+aside label{display:block;margin:8px 0;font-size:13px}aside label input,aside label select{width:100%;margin-top:2px}
+#pal{display:grid;grid-template-columns:1fr 1fr;gap:6px}#pal button{font-size:13px;padding:6px 4px}
+#list button{display:block;width:100%;text-align:left;border:0;padding:4px 6px}
+#status{padding:6px 14px;background:#fff;border-top:1px solid #ccd4dc;font-size:13px}
+#status.bad{background:#b3261e;color:#fff}
+text{font-family:"Segoe UI",system-ui,sans-serif;fill:#1c2733}
+.c{cursor:pointer}.sym{fill:#fff;stroke:#1c2733;stroke-width:2}.ln{fill:none;stroke:#1c2733;stroke-width:2}
+.pin{fill:#fff;stroke:#1c2733;stroke-width:1.5}.edit .pin{cursor:crosshair;fill:#cfe6fb}.pin.start{fill:#ffd24a}
+.dim{opacity:.18}.w{cursor:pointer}
+[hidden]{display:none!important}#catv{flex:1;overflow:auto;padding:16px}#cq{width:min(100%,420px)}#brands{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}#models{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}.mod{background:#fff;border:1px solid #ccd4dc;border-radius:4px;padding:10px}.mod b{display:block;margin-bottom:6px}.mod button{margin:0 4px 4px 0;padding:4px 8px;font-size:13px}.s{font-size:13px;color:#4c5a67}@media(max-width:760px){main{flex-direction:column}aside{width:auto;max-height:42vh;border-left:0;border-top:1px solid #ccd4dc}}
+</style></head><body>
+<header><b>Scheme electrice VAG</b><button id="cat">Alege mașina</button>
+<select id="demo" aria-label="Schema"><option value="0">Pornire (demaror)</option><option value="1">Faza scurtă</option><option value="2">Ventilator radiator</option><option value="3">Schemă goală</option><option value="s">Schema mea pentru mașina aleasă</option></select>
+<button id="mSim" class="on">Simulare</button><button id="mEdit">Editare</button>
+<input id="q" type="search" placeholder="Caută: E1, siguranță…" aria-label="Caută componentă">
+<button id="undo">Anulează</button><button id="save">Salvează</button><button id="ej">Export JSON</button><button id="ij">Import JSON</button><input id="fj" type="file" accept=".json,application/json" hidden><button id="exp">Export SVG</button>
+<button id="zo" aria-label="Micșorează">−</button><button id="zi" aria-label="Mărește">+</button></header>
+<div class="note"><span id="car"></span> Schemele incluse sunt exemple generice, nu schema mașinii tale. Schema oficială: <a href="https://vwgroup-datahub.com/erwininfo" target="_blank" rel="noopener">erWin (Volkswagen Group)</a>. Aplicație neoficială, fără legătură cu Volkswagen Group.</div>
+<div id="catv"><input id="cq" type="search" placeholder="Caută model sau cod: Golf, 5G, Octavia…" aria-label="Caută model"><div id="brands"></div><div id="models"></div><p class="s">Anii sunt orientativi și pot diferi în funcție de piață.</p></div><main hidden><div id="paper"><svg id="s" viewBox="0 0 900 670" xmlns="http://www.w3.org/2000/svg"></svg></div>
+<aside><section id="palS" hidden><h2>Adaugă componentă</h2><div id="pal"></div></section>
+<section id="prop"></section><section><h2>Componente</h2><div id="list"></div></section></aside></main>
+<div id="status" role="status"></div>
+<script>
+// Marcă -> "Model:generație ani,generație ani;..."
+const CAT={
+'Volkswagen':`Golf:I (17) 1974–1983,II (19E) 1983–1992,III (1H) 1991–1997,IV (1J) 1997–2003,V (1K) 2003–2008,VI (5K) 2008–2012,VII (5G) 2012–2019,VIII (CD) din 2019;Golf Plus:5M 2005–2014;Golf Sportsvan:AM1 2014–2020;Golf Cabriolet:I (155) 1979–1993,III/IV (1E) 1993–2002,VI (517) 2011–2016;Polo:I (86) 1975–1981,II (86C) 1981–1994,III (6N) 1994–2001,IV (9N) 2001–2009,V (6R/6C) 2009–2017,VI (AW) din 2017;Passat:B1 1973–1980,B2 1980–1988,B3 1988–1993,B4 1993–1997,B5 1996–2005,B6 (3C) 2005–2010,B7 2010–2014,B8 (3G) 2014–2023,B9 din 2023;Passat CC / CC:35 2008–2016;Arteon:3H din 2017;Jetta:I (16) 1979–1984,II (1G) 1984–1992,V (1K) 2005–2010,VI (16) 2010–2018,VII din 2018;Vento:1H 1992–1998;Bora:1J 1998–2005;Lupo:6X 1998–2005;Fox:5Z 2005–2011;up!:AA 2011–2023;New Beetle:9C/1Y 1997–2010;Beetle:5C 2011–2019;Käfer (Broscuța):Tip 1 1938–2003;Karmann Ghia:Tip 14 1955–1974;Corrado:53I 1988–1995;Scirocco:I (53) 1974–1981,II (53B) 1981–1992,III (13) 2008–2017;Eos:1F 2006–2015;Derby:86 1977–1981;Phaeton:3D 2002–2016;Santana:B2 1981–1984;Touran:I (1T) 2003–2015,II (5T) din 2015;Sharan:I (7M) 1995–2010,II (7N) 2010–2022;Tiguan:I (5N) 2007–2016,II (AD/BW) 2016–2024,III (CT) din 2024;Tayron:din 2024;Touareg:I (7L) 2002–2010,II (7P) 2010–2018,III (CR) din 2018;T-Roc:I (A1) din 2017,II din 2025;T-Cross:C1 din 2018;Taigo:CS din 2021;ID.3:E1 din 2019;ID.4:E2 din 2020;ID.5:E3 din 2021;ID.7:ED din 2023;ID. Buzz:EB din 2022;Atlas / Teramont:CA din 2017;Tip 3:1961–1973;Tip 4 (411/412):1968–1974;K70:1970–1974;Tip 181:1968–1983;XL1:2013–2016`,
+'VW Vehicule comerciale':`Transporter / Multivan / Caravelle:T1 1950–1967,T2 1967–1979,T3 1979–1992,T4 (70) 1990–2003,T5 (7H/7E) 2003–2015,T6 (SG/SH) 2015–2024,Multivan T7 (ST) din 2021,Transporter nou din 2024;Caddy:I (14) 1979–1992,II (9K) 1995–2003,III (2K) 2003–2015,IV (SA) 2015–2020,V (SB) din 2020;Crafter:I (2E) 2006–2016,II (SY) din 2016;LT:I 1975–1996,II (2D) 1996–2006;Amarok:I (2H) 2010–2020,II din 2022;Taro:1989–1997`,
+'Audi':`50:86 1974–1978;80:B1 1972–1978,B2 1978–1986,B3 1986–1991,B4 1991–1996;90:B2 1984–1987,B3 1987–1991;100:C1 1968–1976,C2 1976–1982,C3 1982–1991,C4 1990–1994;200:C2 1979–1982,C3 1983–1991;Coupé:B2 1980–1987,B3/B4 1988–1996;Cabriolet:B4 1991–2000;quattro:Ur 1980–1991;V8:D11 1988–1993;A1:8X 2010–2018,GB din 2018;A2:8Z 1999–2005;A3 / S3 / RS 3:8L 1996–2003,8P 2003–2013,8V 2012–2020,8Y din 2020;A4 / S4 / RS 4:B5 1994–2001,B6 2000–2004,B7 2004–2008,B8 2007–2015,B9 2015–2024;A5 / S5 / RS 5:8T/8F 2007–2016,F5 2016–2024,B10 din 2024;A6 / S6 / RS 6:C4 1994–1997,C5 1997–2004,C6 (4F) 2004–2011,C7 (4G) 2010–2018,C8 (4K) din 2018,C9 din 2025;A6 e-tron:din 2024;A6 allroad:C5 1999–2005,C6 2006–2011,C7 2012–2018,C8 din 2019;A7 / S7 / RS 7:4G 2010–2017,4K din 2017;A8 / S8:D2 1994–2002,D3 (4E) 2002–2009,D4 (4H) 2009–2017,D5 (4N) din 2017;RS 2 Avant:B4 1994–1995;TT:8N 1998–2006,8J 2006–2014,8S 2014–2023;R8:42 2006–2015,4S 2015–2024;Q2:GA din 2016;Q3:8U 2011–2018,F3 2018–2025,generația 3 din 2025;Q4 e-tron:F4 din 2021;Q5 / SQ5:8R 2008–2016,FY 2016–2024,generația 3 din 2024;Q6 e-tron:din 2024;Q7 / SQ7:4L 2005–2015,4M din 2015;Q8 / SQ8 / RS Q8:4M din 2018;e-tron / Q8 e-tron:GE 2018–2025;e-tron GT:F8 din 2020`,
+'Škoda':`105 / 120 / 125 / 130:742 1976–1990;100 / 110:1969–1977;1000 MB:1964–1969;Favorit:781 1987–1995;Forman:785 1990–1995;Felicia:6U 1994–2001;Fabia:I (6Y) 1999–2007,II (5J) 2006–2014,III (NJ) 2014–2021,IV (PJ) din 2021;Octavia:I (1U) 1996–2010,II (1Z) 2004–2013,III (5E) 2012–2020,IV (NX) din 2019;Superb:I (3U) 2001–2008,II (3T) 2008–2015,III (3V) 2015–2023,IV din 2023;Rapid:NH 2012–2019;Scala:NW din 2019;Citigo:NF 2011–2020;Roomster:5J 2006–2015;Yeti:5L 2009–2017;Kamiq:NW din 2019;Karoq:NU din 2017;Kodiaq:I (NS) 2016–2024,II din 2024;Enyaq:5A din 2020;Elroq:din 2024;Kushaq (India):din 2021;Slavia (India):din 2021;Kylaq (India):din 2024`,
+'SEAT':`Ibiza:I (021A) 1984–1993,II (6K) 1993–2002,III (6L) 2002–2008,IV (6J) 2008–2017,V (KJ) din 2017;Leon:I (1M) 1999–2006,II (1P) 2005–2012,III (5F) 2012–2020,IV (KL) din 2020;Toledo:I (1L) 1991–1999,II (1M) 1998–2004,III (5P) 2004–2009,IV (KG) 2012–2019;Cordoba:I (6K) 1993–2002,II (6L) 2002–2009;Altea / Altea XL:5P 2004–2015;Exeo:3R 2008–2013;Alhambra:I (7M) 1996–2010,II (7N) 2010–2020;Arosa:6H 1997–2004;Mii:KF 2011–2021;Arona:KJ7 din 2017;Ateca:KH din 2016;Tarraco:KN 2018–2024;Inca:9K 1995–2003;Marbella:1986–1998;Málaga:1985–1991;Ronda:1982–1986;Fura:1981–1986;Terra:1987–1996`,
+'CUPRA':`Ateca:din 2018;Leon:KL din 2020;Formentor:KM din 2020;Born:K1 din 2021;Tavascan:din 2024;Terramar:din 2024`,
+'Porsche':`911:Clasic 1964–1973,G-Model 1973–1989,930 Turbo 1975–1989,964 1989–1994,993 1993–1998,996 1997–2005,997 2004–2012,991 2011–2019,992 din 2018;Boxster:986 1996–2004,987 2004–2012,981 2012–2016,718 (982) 2016–2025;Cayman:987 2005–2012,981 2013–2016,718 (982) 2016–2025;Cayenne:9PA (E1) 2002–2010,92A (E2) 2010–2017,9YA (E3) din 2017,Electric din 2025;Macan:95B din 2014,Electric din 2024;Panamera:970 2009–2016,971 2016–2023,976 din 2023;Taycan:Y1A din 2019;356:1948–1965;912:1965–1969;914:1969–1976;924:1976–1988;928:1977–1995;944:1982–1991;959:1986–1993;968:1991–1995;Carrera GT:980 2003–2006;918 Spyder:2013–2015`,
+'Bentley':`Continental GT:I (3W) 2003–2011,II 2011–2018,III din 2018;Continental Flying Spur / Flying Spur:I 2005–2013,II 2013–2019,III din 2019;Bentayga:4V din 2015;Mulsanne:2010–2020;Arnage:1998–2009;Azure:I 1995–2003,II 2006–2009;Brooklands Coupé:2008–2011;Bacalar:2021;Batur:din 2023`,
+'Lamborghini':`Gallardo:2003–2013;Huracán:2014–2024;Temerario:din 2024;Diablo:1990–2001;Murciélago:2001–2010;Aventador:2011–2022;Revuelto:din 2023;Urus:din 2018;Reventón:2007–2009;Sesto Elemento:2010–2012;Veneno:2013–2014;Centenario:2016–2017;Sián FKP 37:2020;Countach LPI 800-4:2022;Countach:1974–1990;Miura:1966–1973;Espada:1968–1978;Jarama:1970–1976;Urraco:1972–1979;Silhouette:1976–1979;Jalpa:1981–1988;LM002:1986–1993`};
+const CATALOG=Object.entries(CAT).map(([brand,s])=>({brand,models:s.trim().split(';').map(x=>{const i=x.indexOf(':');return{name:x.slice(0,i),gens:x.slice(i+1).split(',')}})}));
+const $=i=>document.getElementById(i),svg=$('s'),RY={30:60,15:100,31:620};
+const COL={sw:['negru','#222'],ro:['roșu','#d6261c'],br:['maro','#8a5427'],ge:['galben','#f2c500'],bl:['albastru','#2166c9'],gn:['verde','#23934a'],ws:['alb','#fff'],gr:['gri','#929ca5'],li:['violet','#8a4bb8'],or:['portocaliu','#f08019']};
+const V={1:[0,-40],2:[0,40]};
+const T={
+ fuse:{n:'Siguranță',pre:'S',p:V},sw:{n:'Întrerupător',pre:'E',p:V},relay:{n:'Releu',pre:'J',p:{86:[-20,-40],30:[20,-40],85:[-20,40],87:[20,40]}},
+ lamp:{n:'Bec',pre:'M',p:V},motor:{n:'Motor',pre:'V',p:V},sensor:{n:'Senzor',pre:'G',p:V},conn:{n:'Conector',pre:'T',p:V},
+ gnd:{n:'Punct de masă',pre:'',p:{31:[0,-20]}},ign:{n:'Contact cheie',pre:'D',p:{30:[-20,-40],15:[20,-40],50:[0,40]}},
+ bat:{n:'Baterie',pre:'A',p:{'+':[0,-40],'-':[0,40]}},starter:{n:'Demaror',pre:'B',p:{50:[-20,-40],30:[20,-40],31:[0,40]}},
+ ecu:{n:'Unitate comandă',pre:'J',p:{1:[-40,-40],2:[0,-40],3:[40,-40],4:[-40,40],5:[0,40],6:[40,40]}}};
+const C=(id,type,x,y,name,desc)=>({id,type,x,y,name,desc,st:type==='fuse'?1:0}),W=(a,b,color,mm,m)=>({id:'w'+Math.random().toString(36).slice(2),a,b,color,mm,m});
+const DEMO=[
+()=>({c:[C('a','bat',100,360,'A','Baterie'),C('d','ign',300,240,'D','Contact pornire'),C('f','fuse',540,200,'S1','Siguranță demaror'),C('j','relay',520,400,'J','Releu demaror'),C('b','starter',760,520,'B','Demaror')],
+ w:[W('30@100','a.+','ro','25'),W('a.-','31@100','br','25'),W('30@280','d.30','ro','4.0'),W('d.15','15@320','sw','2.5'),W('d.50','j.86','ro/sw','1.0',320),W('j.85','31@500','br','1.0'),W('30@540','f.1','ro','6.0'),W('f.2','j.30','ro','4.0'),W('j.87','b.50','ro/sw','4.0',460),W('30@780','b.30','sw','25'),W('b.31','31@760','br','25')]}),
+()=>({c:[C('d','ign',100,240,'D','Contact pornire'),C('e','sw',220,200,'E1','Comutator lumini'),C('f','fuse',420,180,'S1','Siguranță releu'),C('j','relay',400,320,'J','Releu fază scurtă'),C('g','fuse',600,440,'S2','Siguranță stânga'),C('h','fuse',780,440,'S3','Siguranță dreapta'),C('l','lamp',600,540,'M1','Fază scurtă stânga'),C('r','lamp',780,540,'M2','Fază scurtă dreapta')],
+ w:[W('30@80','d.30','ro','4.0'),W('d.15','15@120','sw','2.5'),W('15@220','e.1','sw','1.5'),W('e.2','j.86','ws/ge','1.0',260),W('j.85','31@380','br','1.0'),W('30@420','f.1','ro','4.0'),W('f.2','j.30','ro','4.0'),W('j.87','g.1','ge','2.5',380),W('j.87','h.1','ge','2.5',380),W('g.2','l.1','ge/sw','1.5'),W('h.2','r.1','ge','1.5'),W('l.2','31@600','br','1.5'),W('r.2','31@780','br','1.5')]}),
+()=>({c:[C('d','ign',140,240,'D','Contact pornire'),C('f','fuse',460,170,'S1','Siguranță ventilator'),C('j','relay',440,280,'J','Releu ventilator'),C('t','sw',420,420,'F18','Termocontact'),C('k','conn',660,400,'T2','Conector 2 pini'),C('v','motor',660,520,'V7','Ventilator radiator')],
+ w:[W('30@120','d.30','ro','4.0'),W('d.15','15@160','sw','2.5'),W('15@420','j.86','sw','1.0'),W('30@460','f.1','ro','4.0'),W('f.2','j.30','ro','4.0'),W('j.85','t.1','br/ws','1.0'),W('t.2','31@420','br','1.0'),W('j.87','k.1','ro/ge','4.0',340),W('k.2','v.1','ro/ge','4.0'),W('v.2','31@660','br','4.0')]}),
+()=>({c:[],w:[]})];
+let D,edit=false,sel=null,start=null,hist=[],zoom=100,drag=null,on=new Set(),msg='';
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const snap=()=>{hist.push(JSON.stringify(D));if(hist.length>60)hist.shift()};
+const comp=n=>D.c.find(c=>c.id===n.split('.')[0]);
+const pos=n=>{if(n.includes('@')){const[r,x]=n.split('@');return[+x,RY[r]]}const c=comp(n),p=T[c.type].p[n.split('.')[1]];return[c.x+p[0],c.y+p[1]]};
+const node=n=>n.split('@')[0];
+const pairs=c=>{const k=p=>c.id+'.'+p;return({fuse:[['1','2']],sw:[['1','2']],conn:[['1','2']],lamp:[['1','2']],motor:[['1','2']],sensor:[['1','2']],relay:[['86','85'],['30','87']],ign:[['30','15'],['30','50']],starter:[['50','31'],['30','31']],ecu:[],bat:[],gnd:[]})[c.type].map(a=>a.map(k))};
+function sim(){let prev;on=new Set();let short=false;
+ for(let i=0;i<12;i++){const P={},f=x=>{P[x]??=x;while(P[x]!==x)x=P[x];return x},u=(a,b)=>P[f(a)]=f(b);
+  D.w.forEach(w=>u(node(w.a),node(w.b)));
+  D.c.forEach(c=>{const k=p=>c.id+'.'+p;
+   if(c.type==='conn'||((c.type==='fuse'||c.type==='sw')&&c.st))u(k(1),k(2));
+   if(c.type==='bat'){u(k('+'),'30');u(k('-'),'31')} if(c.type==='gnd')u(k(31),'31');
+   if(c.type==='ign'){if(c.st>0)u(k(30),k(15));if(c.st>1)u(k(30),k(50))}
+   if(c.type==='relay'&&on.has(c.id))u(k(30),k(87))});
+  const L=f('30'),G=f('31');short=L===G;const n=new Set();
+  const pw=(a,b)=>!short&&((f(a)===L&&f(b)===G)||(f(b)===L&&f(a)===G));
+  D.c.forEach(c=>{const k=p=>c.id+'.'+p;if(['lamp','motor','sensor'].includes(c.type)&&pw(k(1),k(2)))n.add(c.id);
+   if(c.type==='relay'&&pw(k(86),k(85)))n.add(c.id);if(c.type==='starter'&&pw(k(50),k(31))&&pw(k(30),k(31)))n.add(c.id)});
+  const key=[...n].join();on=n;if(key===prev)break;prev=key}
+ return short}
+function trace(w){const ns=new Set([node(w.a),node(w.b)]),ws=new Set,q=[...ns],rail=x=>!x.includes('.');
+ while(q.length){const n=q.pop();if(rail(n))continue;const add=x=>{if(!ns.has(x)){ns.add(x);q.push(x)}};
+  D.w.forEach(v=>{const a=node(v.a),b=node(v.b);if(a===n||b===n){ws.add(v.id);add(a);add(b)}});
+  D.c.forEach(c=>pairs(c).forEach(([a,b])=>{if(a===n)add(b);if(b===n)add(a)}))}
+ ws.add(w.id);return{ws,cs:new Set([...ns].filter(x=>!rail(x)).map(x=>x.split('.')[0]))}}
+const ln=d=>`<path class="ln" d="${d}"/>`;
+function sym(c){const o=on.has(c.id),hot=o?'#ffd24a':'#fff',t=c.type;
+ if(t==='fuse')return `<rect class="sym" x="-8" y="-20" width="16" height="40"/>`+ln(c.st?'M0-40V40':'M0-40V-8M0 8V40');
+ if(t==='sw')return ln(`M0-40V-16M0 40V16L${c.st?0:-16}-16`);
+ if(t==='conn')return ln('M0-40V-6M0 40V6M-8-12Q0 4 8-12')+'<circle class="sym" r="4" cy="6"/>';
+ if(t==='lamp')return `<circle class="sym" r="17" style="fill:${hot}"/>`+ln('M-12-12L12 12M12-12L-12 12M0-40V-17M0 17V40');
+ if(t==='motor')return `<circle class="sym" r="20" style="fill:${hot}"/><text text-anchor="middle" y="6" font-size="17">M</text>`+ln('M0-40V-20M0 20V40');
+ if(t==='sensor')return `<rect class="sym" x="-8" y="-20" width="16" height="40" style="fill:${hot}"/>`+ln('M0-40V-20M0 20V40M-18 16L18-16');
+ if(t==='gnd')return ln('M0-20V0M-14 0H14M-9 6H9M-4 12H4');
+ if(t==='bat')return ln('M0-40V-6M-22-6H22M0 40V6')+'<path class="ln" style="stroke-width:5" d="M-11 6H11"/>';
+ if(t==='relay')return `<rect class="sym" x="-38" y="-28" width="76" height="56"/><rect class="sym" x="-30" y="-9" width="20" height="18" style="fill:${hot}"/>`+ln(`M-20-40V-9M-20 9V40M20-40V-14M20 40V12L${o?20:8}-14`);
+ if(t==='starter')return `<circle class="sym" r="30" style="fill:${hot}"/><text text-anchor="middle" y="6" font-size="17">M</text>`+ln('M-20-40V-22M20-40V-22M0 30V40');
+ if(t==='ign')return `<rect class="sym" x="-38" y="-28" width="76" height="56"/><text text-anchor="middle" y="5" font-size="13" font-weight="600">${['Oprit','Contact','Pornire'][c.st]||''}</text>`+ln('M-20-40V-28M20-40V-28M0 28V40');
+ return `<rect class="sym" x="-55" y="-28" width="110" height="56"/>`+ln('M-40-40V-28M0-40V-28M40-40V-28M-40 28V40M0 28V40M40 28V40')}
+const side={relay:44,ign:44,starter:36,ecu:60,motor:28,bat:28};
+function draw(){const short=sim(),tr=sel&&D.w.find(w=>w.id===sel),t=tr&&!edit?trace(tr):null,q=$('q').value.trim().toLowerCase();
+ const hit=c=>!q||(c.name+' '+c.desc+' '+T[c.type].n).toLowerCase().includes(q);
+ let h='';for(const r in RY)h+=`<line data-r="${r}" x1="40" x2="860" y1="${RY[r]}" y2="${RY[r]}" stroke="#1c2733" stroke-width="3"/><line data-r="${r}" x1="40" x2="860" y1="${RY[r]}" y2="${RY[r]}" stroke="transparent" stroke-width="16"/><text x="14" y="${RY[r]+5}" font-weight="600">${r}</text>`;
+ for(let i=1;i<=21;i++)h+=`<text x="${20+i*40}" y="655" font-size="11" text-anchor="middle" style="fill:#5c6b79">${i}</text>`;
+ for(const w of D.w){const a=pos(w.a),b=pos(w.b),m=w.m??(a[1]+b[1])/2,d=a[0]===b[0]?`M${a}V${b[1]}`:`M${a}V${m}H${b[0]}V${b[1]}`,cs=w.color.split('/').map(x=>(COL[x]||COL.sw)[1]),s=sel===w.id;
+  const lx=b[0]+6,ly=a[0]===b[0]?(a[1]<=100&&b[1]>150?Math.max(b[1]-12,(a[1]+b[1])/2):(a[1]+b[1])/2+4):m-6;
+  h+=`<g class="w ${t&&!t.ws.has(w.id)?'dim':''}" data-w="${esc(w.id)}" fill="none"><path d="${d}" stroke="transparent" stroke-width="14"/><path d="${d}" stroke="${s?'#2a8be0':'#1c2733'}" stroke-width="${s?9:5}"/><path d="${d}" stroke="${cs[0]}" stroke-width="3.4"/>${cs[1]?`<path d="${d}" stroke="${cs[1]}" stroke-width="3.4" stroke-dasharray="7 9"/>`:''}<text x="${a[0]===b[0]?lx:(a[0]+b[0])/2}" y="${ly}" font-size="10.5" stroke="#fff" stroke-width="3" paint-order="stroke">${esc(w.mm)} ${esc(w.color)}</text></g>`;
+  for(const e of[w.a,w.b])if(e.includes('@')){const p=pos(e);h+=`<circle cx="${p[0]}" cy="${p[1]}" r="4.5" fill="#1c2733"/>`}}
+ for(const c of D.c){const x=side[c.type]||24;h+=`<g class="c ${(t&&!t.cs.has(c.id))||!hit(c)?'dim':''}" data-c="${esc(c.id)}" transform="translate(${c.x} ${c.y})"><rect x="-40" y="-30" width="80" height="60" fill="transparent" ${sel===c.id?'stroke="#2a8be0" stroke-width="2" stroke-dasharray="5 4"':''}/>${sym(c)}<text x="${x}" y="-2" font-weight="700" font-size="14">${esc(c.name)}</text><text x="${x}" y="13" font-size="11">${esc(c.desc)}</text>`;
+  for(const p in T[c.type].p){const[a,b]=T[c.type].p[p],n=c.id+'.'+p;h+=`<circle class="pin ${start===n?'start':''}" data-p="${esc(n)}" cx="${a}" cy="${b}" r="${edit?6:3.5}"/>`;if(!'fuse sw lamp motor sensor conn'.includes(c.type))h+=`<text x="${a-7}" y="${b+(b<0?-3:11)}" text-anchor="end" font-size="10">${p}</text>`}h+='</g>'}
+ svg.innerHTML=h;svg.classList.toggle('edit',edit);
+ $('mSim').classList.toggle('on',!edit);$('mEdit').classList.toggle('on',edit);$('palS').hidden=!edit;
+ const S=$('status');S.className=short?'bad':'';
+ const act=D.c.filter(c=>on.has(c.id)).map(c=>c.name).join(', ');
+ S.textContent=short?'Scurtcircuit: borna 30 ajunge direct la masă (31).':msg||(edit?(start?'Alege al doilea pin sau o bară (30, 15, 31). Esc renunță.':'Trage componentele ca să le muți. Click pe doi pini ca să tragi un fir.'):'Active acum: '+(act||'nimic')+'. Click pe cheie, întrerupătoare sau siguranțe ca să le schimbi; click pe un fir ca să-i vezi circuitul.');msg='';
+ $('list').innerHTML=D.c.filter(hit).map(c=>`<button data-l="${esc(c.id)}"><b>${esc(c.name)}</b> ${esc(c.desc)}</button>`).join('')||'Nicio componentă.'}
+function props(){const c=D.c.find(x=>x.id===sel),w=D.w.find(x=>x.id===sel);let h='<h2>Detalii</h2>';
+ if(c)h+=edit?`<label>Cod<input data-k="name" value="${esc(c.name)}"></label><label>Descriere<input data-k="desc" value="${esc(c.desc)}"></label><button id="del">Șterge componenta</button>`:`<b>${esc(c.name)}</b><br>${esc(c.desc)}<br>${T[c.type].n}`;
+ else if(w){const[a,b]=w.color.split('/'),op=(v,e)=>(e?'<option value="">fără</option>':'')+Object.keys(COL).map(k=>`<option value="${k}" ${k===v?'selected':''}>${k} – ${COL[k][0]}</option>`).join('');
+  const nm=n=>n.includes('@')?'borna '+node(n):comp(n).name+' / pin '+n.split('.')[1];
+  h+=`<p>${esc(nm(w.a))} → ${esc(nm(w.b))}</p>`+(edit?`<label>Culoare<select data-k="c1">${op(a)}</select></label><label>Dungă<select data-k="c2">${op(b,1)}</select></label><label>Secțiune (mm²)<input data-k="mm" value="${esc(w.mm)}"></label><button id="del">Șterge firul</button>`:`<p>${esc(w.color.split('/').map(x=>COL[x]?.[0]).join(' cu '))}, ${esc(w.mm)} mm²</p>`)}
+ else h+='Selectează o componentă sau un fir.';$('prop').innerHTML=h}
+const all=()=>{props();draw()};
+function del(){if(!sel)return;snap();D.w=D.w.filter(w=>w.id!==sel&&node(w.a).split('.')[0]!==sel&&node(w.b).split('.')[0]!==sel);D.c=D.c.filter(c=>c.id!==sel);sel=start=null;all()}
+const pt=e=>{const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());return[p.x,p.y]},g=(v,a,b)=>Math.min(b,Math.max(a,Math.round(v/20)*20));
+svg.onpointerdown=e=>{const p=e.target.dataset.p,r=e.target.dataset.r,w=e.target.closest('[data-w]'),c=e.target.closest('[data-c]');
+ if(edit&&(p||r)){const n=p||r+'@'+g(pt(e)[0],40,860);
+  if(!start){start=n}else{if(node(start)!==node(n)){snap();const o=W(start,n,n.startsWith('31@')||start.startsWith('31@')?'br':'ro','1.5');D.w.push(o);sel=o.id}start=null}all();return}
+ if(c){sel=c.dataset.c;const o=D.c.find(x=>x.id===sel);
+  if(edit){const[x,y]=pt(e);drag={o,dx:o.x-x,dy:o.y-y,s:JSON.stringify(D)};svg.setPointerCapture(e.pointerId)}
+  else if(o.type==='ign')o.st=(o.st+1)%3;else if(o.type==='sw'||o.type==='fuse')o.st=o.st?0:1}
+ else sel=w?w.dataset.w:null;all()};
+svg.onpointermove=e=>{if(!drag)return;const[x,y]=pt(e),nx=g(x+drag.dx,60,840),ny=g(y+drag.dy,160,560);if(nx!==drag.o.x||ny!==drag.o.y){if(drag.s){hist.push(drag.s);drag.s=0}drag.o.x=nx;drag.o.y=ny;draw()}};
+svg.onpointerup=svg.onpointercancel=()=>drag=null;
+$('prop').onchange=e=>{const k=e.target.dataset.k,o=D.c.find(x=>x.id===sel)||D.w.find(x=>x.id===sel);if(!k||!o)return;snap();
+ if(k==='c1'||k==='c2'){const a=o.color.split('/');a[k==='c1'?0:1]=e.target.value;o.color=a.filter(Boolean).join('/')}else o[k]=e.target.value;draw()};
+$('prop').onclick=e=>{if(e.target.id==='del')del()};
+$('list').onclick=e=>{const b=e.target.closest('[data-l]');if(b){sel=b.dataset.l;all()}};
+$('pal').innerHTML=Object.keys(T).map(k=>`<button data-t="${k}">${T[k].n}</button>`).join('');
+$('pal').onclick=e=>{const t=e.target.dataset.t;if(!t)return;snap();let x=100,y=240;while(D.c.some(c=>Math.abs(c.x-x)<100&&Math.abs(c.y-y)<100)){x+=120;if(x>820){x=100;y+=120}if(y>560){y=240;break}}
+ const c=C('c'+Date.now().toString(36)+D.c.length,t,x,y,T[t].pre+(D.c.length+1),T[t].n);D.c.push(c);sel=c.id;all()};
+function load(v){if(v==='s'){let r=null;try{r=JSON.parse(localStorage.getItem('vag:'+car))}catch{}if(!r){msg='Nu ai încă o schemă salvată pentru această mașină. Apasă „Salvează” mai întâi.';$('demo').value=last;draw();return}D=r}else D=DEMO[v]();last=v;hist=[];sel=start=null;all()}
+let last='0';$('demo').onchange=e=>load(e.target.value);
+const mode=m=>{edit=m;sel=start=null;all()};$('mSim').onclick=()=>mode(false);$('mEdit').onclick=()=>mode(true);
+$('q').oninput=draw;$('undo').onclick=()=>{if(hist.length){D=JSON.parse(hist.pop());sel=start=null;all()}else{msg='Nu mai e nimic de anulat.';draw()}};
+$('save').onclick=()=>{try{localStorage.setItem('vag:'+car,JSON.stringify(D));msg='Schema a fost salvată în acest browser, pentru mașina aleasă.'}catch{msg='Browserul nu permite salvarea aici.'}draw()};
+$('exp').onclick=()=>{const k=svg.cloneNode(true);k.setAttribute('width',900);k.setAttribute('height',670);k.insertAdjacentHTML('afterbegin','<style>text{font-family:sans-serif;fill:#1c2733}.sym{fill:#fff;stroke:#1c2733;stroke-width:2}.ln{fill:none;stroke:#1c2733;stroke-width:2}.pin{fill:#fff;stroke:#1c2733}.dim{opacity:.18}</style>');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(k)],{type:'image/svg+xml'}));a.download='schema.svg';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+const z=d=>{zoom=Math.min(250,Math.max(50,zoom+d));svg.style.width=zoom+'%'};$('zi').onclick=()=>z(25);$('zo').onclick=()=>z(-25);
+onkeydown=e=>{if(/INPUT|SELECT/.test(e.target.tagName))return;if(e.key==='Escape'){start=sel=null;all()}if(edit&&e.key==='Delete')del()};
+let car='',brand=0;
+const okD=d=>d&&Array.isArray(d.c)&&Array.isArray(d.w)&&d.c.every(c=>T[c.type]&&typeof c.id==='string'&&!/[.@]/.test(c.id)&&isFinite(c.x)&&isFinite(c.y))&&d.w.every(w=>typeof w.color==='string'&&(w.m==null||isFinite(w.m))&&[w.a,w.b].every(n=>{if(typeof n!=='string')return false;const[r,x]=n.split('@');if(x!==undefined)return RY[r]&&x!==''&&isFinite(x);const[i,p]=n.split('.'),c=d.c.find(c=>c.id===i);return c&&T[c.type].p[p]}));
+function catalog(){const q=$('cq').value.trim().toLowerCase();
+ $('brands').innerHTML=CATALOG.map((b,i)=>`<button data-b="${i}" class="${!q&&i===brand?'on':''}">${b.brand} (${b.models.length})</button>`).join('');
+ $('models').innerHTML=CATALOG.flatMap((b,i)=>q||i===brand?b.models.filter(m=>!q||(b.brand+' '+m.name+' '+m.gens.join(' ')).toLowerCase().includes(q)).map(m=>`<div class="mod"><b>${q?b.brand+' ':''}${m.name}</b>${m.gens.map(g=>`<button data-car="${b.brand} ${m.name} ${g}">${g}</button>`).join('')}</div>`):[]).join('')||'Niciun model găsit.'}
+const view=c=>{$('catv').hidden=!c;document.querySelector('main').hidden=$('status').hidden=c;for(const e of document.querySelectorAll('header>*'))if(e.tagName!=='B'&&e.id!=='cat'&&e.id!=='fj')e.hidden=c};
+$('cq').oninput=catalog;$('cat').onclick=()=>view(true);
+$('brands').onclick=e=>{const b=e.target.dataset.b;if(b){brand=+b;$('cq').value='';catalog()}};
+$('models').onclick=e=>{const c=e.target.dataset.car;if(!c)return;car=c;$('car').innerHTML='<b>'+esc(c)+'.</b>';view(false);let s=null;try{s=localStorage.getItem('vag:'+car)}catch{}$('demo').value=s?'s':'0';load(s?'s':'0')};
+$('ej').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(D,null,1)],{type:'application/json'}));a.download='schema.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+$('ij').onclick=()=>$('fj').click();
+$('fj').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text());if(!okD(d))throw 0;snap();D=d;sel=start=null}catch{msg='Fișierul nu este o schemă validă.'}all()};
+load('0');catalog();view(true);
+</script></body></html>
